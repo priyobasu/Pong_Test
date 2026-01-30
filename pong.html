@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Pixel Pong</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        body { margin: 0; background: #000; font-family: 'Press+Start+2P', cursive; overflow: hidden; }
+        #ui { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); color: #FFD700; z-index: 10; }
+        canvas { display: block; }
+        .score-board { position: absolute; top: 20px; width: 100%; display: flex; justify-content: space-around; color: #FFD700; font-size: 24px; pointer-events: none; }
+        input { background: #000; border: 3px solid #FFD700; color: #FFD700; padding: 10px; font-family: inherit; margin: 10px; text-align: center; }
+        button { background: #FFD700; padding: 15px 30px; border: none; font-family: inherit; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="ui">
+    <h1>3D PIXEL PONG</h1>
+    <input type="text" id="p1" placeholder="P1 (W/S)" maxlength="8">
+    <input type="text" id="p2" placeholder="P2 (UP/DOWN)" maxlength="8">
+    <button onclick="initGame()">START GAME</button>
+</div>
+
+<div class="score-board" id="scoreboard" style="display:none">
+    <div id="s1" style="color: #4D94FF">0</div>
+    <div id="s2" style="color: #4DFF4D">0</div>
+</div>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    let scene, camera, renderer, ball, p1Paddle, p2Paddle;
+    let score1 = 0, score2 = 0;
+    let ballDir = new THREE.Vector3(0.15, 0.1, 0);
+    let gameRunning = false;
+    const keys = {};
+
+    window.initGame = () => {
+        document.getElementById('ui').style.display = 'none';
+        document.getElementById('scoreboard').style.display = 'flex';
+        gameRunning = true;
+        setup();
+    };
+
+    function setup() {
+        // Scene & Camera
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, -10, 15);
+        camera.lookAt(0, 0, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Lighting (Retro Flat Look)
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 5, 10);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        // Field
+        const floorGeo = new THREE.PlaneGeometry(20, 12);
+        const floorMat = new THREE.MeshPhongMaterial({ color: 0x111111, side: THREE.DoubleSide });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        scene.add(floor);
+
+        // Paddles (BoxGeometry for 3D feel)
+        const padGeo = new THREE.BoxGeometry(0.5, 3, 1);
+        p1Paddle = new THREE.Mesh(padGeo, new THREE.MeshPhongMaterial({ color: 0x4D94FF }));
+        p2Paddle = new THREE.Mesh(padGeo, new THREE.MeshPhongMaterial({ color: 0x4DFF4D }));
+        p1Paddle.position.x = -9;
+        p2Paddle.position.x = 9;
+        scene.add(p1Paddle, p2Paddle);
+
+        // Ball
+        const ballGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+        ball = new THREE.Mesh(ballGeo, new THREE.MeshPhongMaterial({ color: 0xFFD700 }));
+        scene.add(ball);
+
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        animate();
+    }
+
+    function animate() {
+        if (!gameRunning) return;
+        requestAnimationFrame(animate);
+
+        // Movement Logic
+        if (keys['w'] && p1Paddle.position.y < 4.5) p1Paddle.position.y += 0.15;
+        if (keys['s'] && p1Paddle.position.y > -4.5) p1Paddle.position.y -= 0.15;
+        if (keys['ArrowUp'] && p2Paddle.position.y < 4.5) p2Paddle.position.y += 0.15;
+        if (keys['ArrowDown'] && p2Paddle.position.y > -4.5) p2Paddle.position.y -= 0.15;
+
+        // Ball Physics
+        ball.position.add(ballDir);
+
+        // Wall Bounce (Top/Bottom)
+        if (Math.abs(ball.position.y) > 5.5) ballDir.y *= -1;
+
+        // Paddle Collision
+        const p1Box = new THREE.Box3().setFromObject(p1Paddle);
+        const p2Box = new THREE.Box3().setFromObject(p2Paddle);
+        const ballBox = new THREE.Box3().setFromObject(ball);
+
+        if (ballBox.intersectsBox(p1Box) || ballBox.intersectsBox(p2Box)) {
+            ballDir.x *= -1.05; // Increase speed
+        }
+
+        // Scoring
+        if (ball.position.x < -10) { score2++; resetBall(); }
+        if (ball.position.x > 10) { score1++; resetBall(); }
+
+        document.getElementById('s1').innerText = score1;
+        document.getElementById('s2').innerText = score2;
+
+        if (score1 >= 5 || score2 >= 5) {
+            gameRunning = false;
+            alert("Game Over!");
+            location.reload();
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    function resetBall() {
+        ball.position.set(0, 0, 0);
+        ballDir.set(score1 > score2 ? -0.15 : 0.15, 0.1, 0);
+    }
+</script>
+</body>
+</html>
